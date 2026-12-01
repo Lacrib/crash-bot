@@ -60,7 +60,7 @@ export class TelegramController {
     while (this._active) {
       try {
         const res  = await fetch(
-          `${BASE(this.token)}/getUpdates?offset=${this.offset}&timeout=25&allowed_updates=["message"]`,
+          `${BASE(this.token)}/getUpdates?offset=${this.offset}&timeout=25&allowed_updates=["message","message_with_document"]`,
           { signal: AbortSignal.timeout(30_000) }
         );
         const json = await res.json();
@@ -69,7 +69,7 @@ export class TelegramController {
           this.offset = update.update_id + 1;
 
           const msg = update.message;
-          if (!msg?.text) continue;
+          if (!msg) continue;
 
           // Only accept messages from the authorised chat
           if (String(msg.chat.id) !== this.chatId) {
@@ -77,6 +77,13 @@ export class TelegramController {
             continue;
           }
 
+          // Document upload (cookies.json file)
+          if (msg.document) {
+            await this._handleDocument(msg.document, msg.caption ?? '');
+            continue;
+          }
+
+          if (!msg.text) continue;
           await this._handle(msg.text.trim());
         }
       } catch (e) {
@@ -86,6 +93,73 @@ export class TelegramController {
         }
       }
     }
+  }
+
+  async _handleDocument(doc, caption) {
+    const name = doc.file_name ?? '';
+
+    // Only accept .json files
+    if (!name.endsWith('.json')) {
+      return this.send('❌ Please send a <b>.json</b> file exported from Cookie Editor.');
+    }
+
+    await this.send('⏳ Reading cookie file…');
+
+    try {
+      // Get file download URL
+      const fileRes  = await fetch(`${BASE(this.token)}/getFile?file_id=${doc.file_id}`);
+      const fileJson = await fileRes.json();
+      const filePath = fileJson.result?.file_path;
+      if (!filePath) throw new Error('Could not get file path from Telegram');
+
+      // Download file content
+      const dlRes  = await fetch(`https://api.telegram.org/file/bot${this.token}/${filePath}`);
+      const text   = await dlRes.text();
+
+      await this._processCookieJson(text);
+    } catch (e) {
+      await this.send(`❌ Failed to read file: ${e.message}`);
+    }
+  }
+
+  async _processCookieJson(text) {
+    let arr;
+    try {
+      arr = JSON.parse(text);
+    } catch {
+      return this.send('❌ Invalid JSON in file. Export cookies again from Cookie Editor.');
+    }
+
+    if (!Array.isArray(arr)) {
+      return this.send('❌ Expected a JSON array of cookies. Export from Cookie Editor and try again.');
+    }
+
+    const cookieStr = arr
+      .filter(c => !c.domain || c.domain.includes('bc.game'))
+      .map(c => `${c.name}=${c.value}`)
+      .join('; ');
+
+    if (!cookieStr.includes('TK=') && !cookieStr.includes('SESSION=')) {
+      return this.send('❌ File must contain TK and SESSION cookies from bc.game.');
+    }
+
+    const { saveCookies, validateCookies } = await import('./auth.js');
+    saveCookies(cookieStr);
+
+    await this.send('⏳ Validating with BC Game…');
+    const user = await validateCookies(cookieStr);
+
+    if (!user) {
+      return this.send('❌ Cookies are invalid or expired. Export fresh cookies and try again.');
+    }
+
+    this.bot.cookie = cookieStr;
+
+    await this.send(
+      `✅ <b>Cookies saved</b>\n` +
+      `Logged in as: <b>${user.name ?? user.email ?? 'unknown'}</b>\n\n` +
+      `Send /start to begin betting.`
+    );
   }
 
   async _handle(text) {
@@ -266,62 +340,13 @@ export class TelegramController {
   }
 
   async _cmdSetCookies(args, fullText) {
-    // Accepts two formats:
-    // 1. JSON array from Cookie Editor: /setcookies [{"name":"TK","value":"..."},...]
-    // 2. Raw cookie string: /setcookies TK=xxx; SESSION=yyy; JSESSIONID=zzz
-    const payload = fullText.slice('/setcookies'.length).trim();
-
-    if (!payload) {
-      return this.send(
-        `Usage:\n\n` +
-        `<b>Option A — Cookie Editor JSON:</b>\n` +
-        `Export cookies from bc.game using the Cookie Editor extension, then send:\n` +
-        `<code>/setcookies [{"name":"TK","value":"..."},...]</code>\n\n` +
-        `<b>Option B — raw cookie string:</b>\n` +
-        `<code>/setcookies TK=xxx; SESSION=yyy; JSESSIONID=zzz</code>`
-      );
-    }
-
-    let cookieStr = '';
-
-    // Try JSON array
-    if (payload.trimStart().startsWith('[')) {
-      try {
-        const arr = JSON.parse(payload);
-        cookieStr = arr
-          .filter(c => c.domain?.includes('bc.game') || !c.domain)
-          .map(c => `${c.name}=${c.value}`)
-          .join('; ');
-      } catch {
-        return this.send('❌ Invalid JSON. Make sure you paste the full array from Cookie Editor.');
-      }
-    } else {
-      // Raw string
-      cookieStr = payload;
-    }
-
-    if (!cookieStr.includes('TK=') && !cookieStr.includes('SESSION=')) {
-      return this.send('❌ Cookies must include at least TK and SESSION values from bc.game.');
-    }
-
-    // Save and validate
-    const { saveCookies, validateCookies } = await import('./auth.js');
-    saveCookies(cookieStr);
-
-    await this.send('⏳ Validating cookies…');
-    const user = await validateCookies(cookieStr);
-
-    if (!user) {
-      return this.send('❌ Cookies are invalid or expired. Please export fresh cookies from bc.game and try again.');
-    }
-
-    // Update the bot's cookie
-    this.bot.cookie = cookieStr;
-
     await this.send(
-      `✅ <b>Cookies saved</b>\n` +
-      `Logged in as: <b>${user.name ?? user.email ?? 'unknown'}</b>\n\n` +
-      `Send /start to begin betting.`
+      `📎 <b>Send your cookies.json file</b>\n\n` +
+      `1. Open bc.game in Chrome and log in\n` +
+      `2. Click the Cookie Editor extension\n` +
+      `3. Click <b>Export → Export as JSON</b>\n` +
+      `4. Send that file here as an attachment\n\n` +
+      `The bot will read and validate it automatically.`
     );
   }
 
