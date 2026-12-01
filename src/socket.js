@@ -14,6 +14,8 @@ import { buildTwiceBet, buildSubscribe, parseFrame, decodeProto } from './proto.
 import { getWsToken } from './auth.js';
 import { log } from './notify.js';
 
+const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36';
+
 const PING_INTERVAL = 4500; // server sends every 5000ms
 const BASE_DELAY    = 2000;
 const MAX_DELAY     = 30000;
@@ -52,13 +54,12 @@ export class CrashSocket {
     }
 
     const url = `wss://socketv4.bc.game/socket.io/?Accept-Language=en&p=${p}&t=${t}&EIO=3&transport=websocket`;
-
-    log(`[ws] Connecting…`);
+    log(`[ws] p=${p.slice(0,20)}… t=${t.slice(0,20)}…`);
 
     this.ws = new WebSocket(url, {
       headers: {
         'Origin':     'https://bc.game',
-        'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36',
+        'User-Agent': UA,
         'Cookie':     this.cookie,
       },
     });

@@ -84,9 +84,12 @@ export async function getWsToken(cookie) {
   });
   if (!res.ok) throw new Error(`WS token fetch failed: ${res.status}`);
   const testResponse = (await res.text()).trim();
+  const { log } = await import('./notify.js');
+  log(`[ws_token] prefix=${prefix} t=${testResponse.slice(0,20)}…`);
 
   // Step 3: compute final p via WASM t2(testResponse, userAgent)
   const p = await computeFinalP(testResponse, UA);
+  log(`[ws_token] p=${p.slice(0,20)}…`);
 
   return { p, t: testResponse };
 }
