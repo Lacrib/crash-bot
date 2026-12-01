@@ -76,7 +76,10 @@ export class QuarterBalanceStrategy {
 
   startTimer(onWindow) {
     this._onWindow = onWindow;
-    this._scheduleNext();
+    // Fire first window immediately, then every intervalMs after each result
+    this.windowReady   = true;
+    this.betThisWindow = false;
+    if (this._onWindow) this._onWindow();
   }
 
   _scheduleNext() {
