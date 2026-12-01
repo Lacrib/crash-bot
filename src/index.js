@@ -67,6 +67,16 @@ if (TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID) {
     await tg.send(lines.join('\n'));
   };
 
+  bot.onCookiesExpired = async () => {
+    await tg.send(
+      `⚠️ <b>Cookies expired</b>\n\n` +
+      `The bot has stopped betting.\n` +
+      `Log in to bc.game, export your cookies using Cookie Editor, ` +
+      `and send the <code>cookies.json</code> file here.\n` +
+      `Then send /start to resume.`
+    );
+  };
+
   tg.startPolling();
   log('[tg] Telegram controller active — send /help to get started');
 

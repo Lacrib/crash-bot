@@ -80,12 +80,16 @@ export class BotController {
       this.qbStrat.startTimer(() => this._onQbWindow());
     }
 
+    // Periodic cookie health check every 30 minutes
+    this._startCookieWatcher();
+
     log('[bot] Started');
   }
 
   stop() {
     this.running = false;
     this.qbStrat?.stop();
+    clearInterval(this._cookieWatcher);
     log('[bot] Stopped (socket stays connected)');
   }
 
@@ -259,5 +263,22 @@ export class BotController {
       log(`[result] check failed: ${e.message}`);
       return false;
     }
+  }
+
+  _startCookieWatcher() {
+    clearInterval(this._cookieWatcher);
+    // Check every 30 minutes — alert if cookies have expired
+    this._cookieWatcher = setInterval(async () => {
+      try {
+        const user = await validateCookies(this.cookie);
+        if (!user) {
+          log('[bot] ⚠️ Cookies expired — stopping bot');
+          this.stop();
+          this.onCookiesExpired?.();
+        }
+      } catch {
+        // network blip — don't stop, try again next interval
+      }
+    }, 30 * 60 * 1000);
   }
 }
