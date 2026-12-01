@@ -5,7 +5,7 @@
  * can start/stop/reconfigure it without touching the socket.
  */
 
-import { loadCookies, getBalance, getWsToken, validateCookies } from './auth.js';
+import { loadCookies, getBalance, validateCookies } from './auth.js';
 import { CrashSocket }                         from './socket.js';
 import { createStrategy, QuarterBalanceStrategy } from './strategy.js';
 import { log }                                 from './notify.js';
@@ -71,8 +71,7 @@ export class BotController {
 
     // Connect socket if needed
     if (!this.socket) {
-      const wsToken = await getWsToken(this.cookie);
-      this.socket   = this._buildSocket(wsToken);
+      this.socket = this._buildSocket();
       this.socket.connect();
     }
 
@@ -148,10 +147,9 @@ export class BotController {
     log(`[bot] Strategy: ${c.type}`);
   }
 
-  _buildSocket(wsToken) {
+  _buildSocket() {
     return new CrashSocket({
-      cookie:   this.cookie,
-      wsToken,
+      cookie: this.cookie,
 
       onRoundState: ({ gameId }) => {
         log(`[round] New round ${gameId} — betting open`);

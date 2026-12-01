@@ -11,6 +11,7 @@
 
 import WebSocket from 'ws';
 import { buildTwiceBet, buildSubscribe, parseFrame, decodeProto } from './proto.js';
+import { getWsToken } from './auth.js';
 import { log } from './notify.js';
 
 const PING_INTERVAL = 4500; // server sends every 5000ms
@@ -18,9 +19,8 @@ const BASE_DELAY    = 2000;
 const MAX_DELAY     = 30000;
 
 export class CrashSocket {
-  constructor({ cookie, wsToken, onRoundState, onRoundStart, onRoundEnd, onBetConfirmed, onProgress }) {
+  constructor({ cookie, onRoundState, onRoundStart, onRoundEnd, onBetConfirmed, onProgress }) {
     this.cookie         = cookie;
-    this.wsToken        = wsToken;
     this.onRoundState   = onRoundState;
     this.onRoundStart   = onRoundStart;
     this.onRoundEnd     = onRoundEnd;
@@ -34,12 +34,23 @@ export class CrashSocket {
     this.connected      = false;
 
     this.currentGameId  = 0;
-    this.roundPhase     = 'waiting'; // waiting | betting | flying | ended
+    this.roundPhase     = 'waiting';
   }
 
-  connect() {
-    // wsToken is now { p, t } from getWsToken()
-    const { p, t } = this.wsToken;
+  async connect() {
+    // Fresh token pair on every connection attempt — tokens are single-use
+    let p, t;
+    try {
+      const tokens = await getWsToken(this.cookie);
+      p = tokens.p;
+      t = tokens.t;
+    } catch (err) {
+      log(`[ws] Token fetch failed: ${err.message} — retrying in ${this.reconnectDelay}ms`);
+      setTimeout(() => this.connect(), this.reconnectDelay);
+      this.reconnectDelay = Math.min(this.reconnectDelay * 2, MAX_DELAY);
+      return;
+    }
+
     const url = `wss://socketv4.bc.game/socket.io/?Accept-Language=en&p=${p}&t=${t}&EIO=3&transport=websocket`;
 
     log(`[ws] Connecting…`);
