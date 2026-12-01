@@ -112,7 +112,7 @@ export function buildTwiceBet({ gameId, currency, amount, cashOutMultiplier, seq
     encodeField(3, 2, amount.toFixed(2)),
     encodeField(4, 0, Math.round(cashOutMultiplier * 100)),
     encodeField(6, 0, 1),
-    encodeField(15, 0, Date.now()),
+    encodeField(15, 0, Math.floor(Date.now() / 1000)),  // seconds, not ms
     encodeField(16, 0, 2),
   ]);
 

@@ -100,7 +100,21 @@ export async function validateCookies(cookie) {
       headers: baseHeaders(cookie),
     });
     const json = await res.json();
-    return json.code === 0 ? json.data : null;
+    if (json.code !== 0) return null;
+
+    // visitor:true / login:false means the session is not authenticated
+    if (json.data?.visitor || !json.data?.uid) return null;
+
+    const uid = json.data.uid ?? json.data.userId;
+
+    // Get display name from intercom JWT (has nickname)
+    const jwtRes  = await fetch(`${BASE_URL}/api/user/intercom/jwt/`, {
+      headers: baseHeaders(cookie),
+    }).catch(() => null);
+    const jwtJson = jwtRes ? await jwtRes.json().catch(() => ({})) : {};
+    const name    = jwtJson.data?.name ?? `User #${uid}`;
+
+    return { ...json.data, name };
   } catch {
     return null;
   }
