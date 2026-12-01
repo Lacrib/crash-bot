@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: crash-bot
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: BC_EMAIL
+        sync: false
+      - key: BC_PASSWORD
+        sync: false
+      - key: STRATEGY
+        value: quarter-balance
+      - key: CASH_OUT_AT
+        value: "2.00"
+      - key: QB_INTERVAL_MINUTES
+        value: "5"
+      - key: MAX_BET
+        value: "50000"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: PORT
+        value: "3000"
+    healthCheckPath: /
