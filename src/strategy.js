@@ -76,10 +76,11 @@ export class QuarterBalanceStrategy {
 
   startTimer(onWindow) {
     this._onWindow = onWindow;
-    // Fire first window immediately, then every intervalMs after each result
+    // First window fires on the next pr event, not immediately.
+    // onRoundState checks windowReady and will call the window callback.
     this.windowReady   = true;
     this.betThisWindow = false;
-    if (this._onWindow) this._onWindow();
+    // Do NOT call _onWindow here — let the next pr event trigger it.
   }
 
   _scheduleNext() {

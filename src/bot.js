@@ -23,7 +23,8 @@ export class BotController {
     this.genStrat      = null;
     this.strategyName  = config.strategy ?? 'quarter-balance';
     this.cashOutAt     = parseFloat(config.cashOutAt ?? '2.0');
-    this.pendingBet    = false;
+    this.pendingBet       = false;
+    this.pendingBetGameId = 0;
     this.lastBetAmount = 0;
     this.roundsPlayed  = 0;
     this.sessionPnl    = 0;
@@ -63,8 +64,9 @@ export class BotController {
     this._buildStrategy(balance);
 
     // Reset session counters
-    this.pendingBet    = false;
-    this.lastBetAmount = 0;
+    this.pendingBet       = false;
+    this.pendingBetGameId = 0;
+    this.lastBetAmount    = 0;
     this.roundsPlayed  = 0;
     this.sessionPnl    = 0;
     this.running       = true;
@@ -159,7 +161,8 @@ export class BotController {
         const wr = this.qbStrat?.windowReady;
         const bw = this.qbStrat?.betThisWindow;
         log(`[round] pr gameId=${gameId} running=${this.running} pendingBet=${this.pendingBet} windowReady=${wr} betThisWindow=${bw}`);
-        this.pendingBet = false;
+        this.pendingBet       = false;
+        this.pendingBetGameId = 0;
 
         if (!this.running) return;
 
@@ -180,9 +183,18 @@ export class BotController {
 
       onRoundEnd: async ({ gameId, rate }) => {
         log(`[round] Ended — gameId=${gameId} rate=${rate}x`);
-        this.roundsPlayed++;
 
-        if (!this.pendingBet) return;
+        if (!this.pendingBet) {
+          this.roundsPlayed++;
+          return;
+        }
+
+        if (gameId !== this.pendingBetGameId) {
+          log(`[round] Ignoring ed for gameId=${gameId} — pending bet is for gameId=${this.pendingBetGameId}`);
+          return;
+        }
+
+        this.roundsPlayed++;
 
         const won = rate >= this.cashOutAt;
         const pnl = won
@@ -202,7 +214,8 @@ export class BotController {
           this.lastBetAmount = this.genStrat.nextBet(won);
         }
 
-        this.pendingBet = false;
+        this.pendingBet       = false;
+        this.pendingBetGameId = 0;
         this.onResult?.({ won, pnl, gameId, rate, roundsPlayed: this.roundsPlayed, sessionPnl: this.sessionPnl });
       },
 
@@ -235,8 +248,9 @@ export class BotController {
     const placed = this.socket.placeBet({ amount, cashOutMultiplier: this.cashOutAt });
     if (placed) {
       this.qbStrat.recordBet(amount);
-      this.lastBetAmount = amount;
-      this.pendingBet    = true;
+      this.lastBetAmount  = amount;
+      this.pendingBet     = true;
+      this.pendingBetGameId = this.socket.gameId;
     }
   }
 
@@ -245,8 +259,9 @@ export class BotController {
     const amount = this.lastBetAmount || this._stratConfig.baseBet;
     const placed = this.socket.placeBet({ amount, cashOutMultiplier: this.cashOutAt });
     if (placed) {
-      this.lastBetAmount = amount;
-      this.pendingBet    = true;
+      this.lastBetAmount    = amount;
+      this.pendingBet       = true;
+      this.pendingBetGameId = this.socket.gameId;
     }
   }
 

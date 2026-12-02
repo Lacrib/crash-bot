@@ -145,12 +145,16 @@ export class CrashSocket {
       }
 
       if (event === 'st') {
-        // Round started (flying)
         const fields  = decodeProto(proto);
         const gameId  = fields[1] ?? 0;
-        this.roundPhase = 'flying';
+        // Ignore st for a game that already ended (server sometimes sends st after ed)
+        if (gameId === this.currentGameId && this.roundPhase === 'ended') {
+          log(`[ws] st gameId=${gameId} ignored — already ended`);
+          return;
+        }
+        this.roundPhase    = 'flying';
         this.currentGameId = gameId;
-        log(`[ws] 'st' gameId=${gameId}`);
+        log(`[ws] st gameId=${gameId}`);
         this.onRoundStart?.({ gameId });
         return;
       }
