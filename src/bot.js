@@ -184,23 +184,19 @@ export class BotController {
       onRoundEnd: async ({ gameId, rate }) => {
         log(`[round] Ended — gameId=${gameId} rate=${rate}x`);
 
-        if (!this.pendingBet) {
-          this.roundsPlayed++;
-          return;
-        }
+        if (!this.pendingBet) return;
 
         if (gameId !== this.pendingBetGameId) {
           log(`[round] Ignoring ed for gameId=${gameId} — pending bet is for gameId=${this.pendingBetGameId}`);
           return;
         }
 
-        this.roundsPlayed++;
-
         const won = rate >= this.cashOutAt;
         const pnl = won
           ? this.lastBetAmount * (this.cashOutAt - 1)
           : -this.lastBetAmount;
 
+        this.roundsPlayed++;
         this.sessionPnl += pnl;
         this.history.unshift({ gameId, won, amount: this.lastBetAmount, pnl, rate });
         if (this.history.length > 20) this.history.pop();
@@ -229,14 +225,11 @@ export class BotController {
 
   _onQbWindow() {
     if (!this.running) return;
-    log('[QB] Window fired');
-    // If betting is already open, place immediately.
-    // Otherwise leave windowReady=true so the next pr handler picks it up.
-    if (this.socket?.phase === 'betting') {
-      this._placeQbBet();
-    } else {
-      log(`[QB] Phase is "${this.socket?.phase}" — holding window for next pr`);
-    }
+    log('[QB] Window fired — reconnecting for fresh token');
+    // Always reconnect before betting. The socket may be alive but the
+    // server-side session token expires after a few minutes of inactivity.
+    // windowReady stays true; onRoundState will place the bet on the next pr.
+    this.socket?.forceReconnect();
   }
 
   _placeQbBet() {

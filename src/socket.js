@@ -204,6 +204,19 @@ export class CrashSocket {
     }, this.reconnectDelay);
   }
 
+  forceReconnect() {
+    log('[ws] Force reconnect for fresh token');
+    clearInterval(this.pingTimer);
+    if (this.ws) {
+      this.ws.removeAllListeners();
+      this.ws.terminate();
+      this.ws = null;
+    }
+    this.roundPhase     = 'waiting';
+    this.reconnectDelay = BASE_DELAY;
+    this.connect();
+  }
+
   placeBet({ amount, currency = 'NGNFIAT', cashOutMultiplier = 2.0 }) {
     if (this.ws?.readyState !== WebSocket.OPEN) {
       log('[ws] Cannot place bet — not connected');
