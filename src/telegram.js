@@ -288,9 +288,8 @@ export class TelegramController {
 
     try {
       if (name === 'quarter-balance') {
-        const intervalMins = parseFloat(args[1] ?? '5');
-        this.bot.updateStrategy({ type: name, intervalMs: intervalMins * 60_000 });
-        await this.send(`✅ Strategy set to <b>quarter-balance</b>\nInterval: ${intervalMins} min`);
+        this.bot.updateStrategy({ type: name });
+        await this.send(`✅ Strategy set to <b>quarter-balance</b>\nBets at every 5-minute clock slot (:00 :05 :10 …)`);
       } else {
         const baseBet    = parseFloat(args[1] ?? process.env.BASE_BET ?? '100');
         const multiplier = parseFloat(args[2] ?? process.env.MULTIPLIER ?? '2');

@@ -57,8 +57,7 @@ export function createStrategy(config) {
 }
 
 export class QuarterBalanceStrategy {
-  constructor({ intervalMs, startingBalance, cashOutAt = 2.0 }) {
-    this.intervalMs     = intervalMs;
+  constructor({ startingBalance, cashOutAt = 2.0 }) {
     this.balance        = startingBalance;
     this.cashOutAt      = cashOutAt;
     this.consecWins     = 0;
@@ -75,21 +74,32 @@ export class QuarterBalanceStrategy {
   }
 
   startTimer(onWindow) {
-    this._onWindow = onWindow;
-    // First window fires on the next pr event, not immediately.
-    // onRoundState checks windowReady and will call the window callback.
+    this._onWindow     = onWindow;
     this.windowReady   = true;
     this.betThisWindow = false;
-    // Do NOT call _onWindow here — let the next pr event trigger it.
+    this._scheduleNext();
+  }
+
+  _msUntilNextSlot() {
+    const now          = new Date();
+    const minsIntoSlot = now.getMinutes() % 5;
+    const elapsed      = (minsIntoSlot * 60 + now.getSeconds()) * 1000 + now.getMilliseconds();
+    return 5 * 60 * 1000 - elapsed;
   }
 
   _scheduleNext() {
     clearTimeout(this._timer);
-    this._timer = setTimeout(() => {
+    const delay  = this._msUntilNextSlot();
+    this._timer  = setTimeout(() => {
       this.windowReady   = true;
       this.betThisWindow = false;
       if (this._onWindow) this._onWindow();
-    }, this.intervalMs);
+    }, delay);
+    const fireAt = new Date(Date.now() + delay);
+    const hh = String(fireAt.getHours()).padStart(2, '0');
+    const mm = String(fireAt.getMinutes()).padStart(2, '0');
+    const ss = String(fireAt.getSeconds()).padStart(2, '0');
+    console.log(`[QB] Next window at ${hh}:${mm}:${ss} (in ${(delay / 1000).toFixed(1)}s)`);
   }
 
   recordBet(amount) {

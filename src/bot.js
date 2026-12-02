@@ -36,7 +36,6 @@ export class BotController {
       baseBet:    parseFloat(config.baseBet ?? '100'),
       multiplier: parseFloat(config.multiplier ?? '2'),
       maxBet:     parseFloat(config.maxBet ?? '50000'),
-      intervalMs: parseFloat(config.intervalMinutes ?? '5') * 60_000,
     };
 
     // Notify callbacks (set by index.js)
@@ -134,7 +133,6 @@ export class BotController {
 
     if (c.type === 'quarter-balance') {
       this.qbStrat  = new QuarterBalanceStrategy({
-        intervalMs:      c.intervalMs,
         startingBalance: currentBalance,
         cashOutAt:       this.cashOutAt,
       });
