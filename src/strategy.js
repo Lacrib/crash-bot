@@ -84,7 +84,11 @@ export class QuarterBalanceStrategy {
     const now          = new Date();
     const minsIntoSlot = now.getMinutes() % 5;
     const elapsed      = (minsIntoSlot * 60 + now.getSeconds()) * 1000 + now.getMilliseconds();
-    return 5 * 60 * 1000 - elapsed;
+    // Target is 10 seconds before the next 5-minute mark
+    const slotMs       = 5 * 60 * 1000;
+    const offset       = slotMs - 10_000;
+    const delay        = ((offset - elapsed) % slotMs + slotMs) % slotMs;
+    return delay === 0 ? slotMs : delay;
   }
 
   _scheduleNext() {
