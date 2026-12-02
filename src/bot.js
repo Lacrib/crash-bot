@@ -156,7 +156,9 @@ export class BotController {
       cookie: this.cookie,
 
       onRoundState: ({ gameId }) => {
-        log(`[round] New round ${gameId} — betting open`);
+        const wr = this.qbStrat?.windowReady;
+        const bw = this.qbStrat?.betThisWindow;
+        log(`[round] pr gameId=${gameId} running=${this.running} pendingBet=${this.pendingBet} windowReady=${wr} betThisWindow=${bw}`);
         this.pendingBet = false;
 
         if (!this.running) return;
@@ -164,6 +166,8 @@ export class BotController {
         if (this.strategyName === 'quarter-balance') {
           if (this.qbStrat?.windowReady && !this.qbStrat?.betThisWindow) {
             this._placeQbBet();
+          } else {
+            log(`[round] skipping bet — windowReady=${wr} betThisWindow=${bw}`);
           }
         } else {
           this._placeGenBet();
@@ -213,16 +217,20 @@ export class BotController {
   _onQbWindow() {
     if (!this.running) return;
     log('[QB] Window fired');
+    // If betting is already open, place immediately.
+    // Otherwise leave windowReady=true so the next pr handler picks it up.
     if (this.socket?.phase === 'betting') {
       this._placeQbBet();
+    } else {
+      log(`[QB] Phase is "${this.socket?.phase}" — holding window for next pr`);
     }
-    // else: onRoundState will catch it when the next betting phase opens
   }
 
   _placeQbBet() {
+    log(`[QB] _placeQbBet called — betThisWindow=${this.qbStrat?.betThisWindow} windowReady=${this.qbStrat?.windowReady} phase=${this.socket?.phase}`);
     if (!this.qbStrat || this.qbStrat.betThisWindow) return;
     const amount = this.qbStrat.computeBet();
-    if (amount <= 0) { log('[QB] Balance zero — skipping'); return; }
+    if (amount <= 0) { log('[QB] balance zero — skipping'); return; }
 
     const placed = this.socket.placeBet({ amount, cashOutMultiplier: this.cashOutAt });
     if (placed) {

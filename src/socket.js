@@ -133,13 +133,13 @@ export class CrashSocket {
       }
 
       if (event === 'pr') {
-        // New round — betting window open
         const fields      = decodeProto(proto);
         const gameId      = fields[1] ?? 0;
         const prepareTime = fields[3] ?? 0;
-        this.roundPhase   = 'betting';
+        // Set phase BEFORE callback so placeBet() guard passes
+        this.roundPhase    = 'betting';
         this.currentGameId = gameId;
-        log(`[ws] 'pr' gameId=${gameId} prepareTime=${prepareTime}`);
+        log(`[ws] pr gameId=${gameId} prepareTime=${prepareTime} phase=betting`);
         this.onRoundState?.({ gameId, prepareTime, phase: 'betting' });
         return;
       }
@@ -165,15 +165,25 @@ export class CrashSocket {
         this.onRoundEnd?.({ gameId, rate });
         return;
       }
+
+      if (event === 'tb') {
+        // My bet confirmed — fires within ~100ms of placing the bet
+        const fields = decodeProto(proto);
+        const gameId = fields[1] ?? 0;
+        const amount = parseFloat(fields[3] ?? '0');
+        log(`[ws] tb confirmed gameId=${gameId} amount=${amount}`);
+        this.onBetConfirmed?.({ gameId, amount });
+        return;
+      }
     }
 
     if (ns === '/bet/log' && event === 'bet') {
-      const fields = decodeProto(proto);
-      this.onBetConfirmed?.({
-        gameId:   String(fields[1] ?? ''),
-        currency: fields[4] ?? '',
-        amount:   parseFloat(fields[5] ?? '0'),
-      });
+      // Settlement confirmation — fires after round ends, fields differ from tb
+      // field 1 = betId (string), field 6 = currency, field 7 = amount, field 8 = payout
+      const fields  = decodeProto(proto);
+      const betId   = fields[1] ?? '';
+      const amount  = parseFloat(fields[7] ?? '0');
+      log(`[ws] bet/log settled betId=${betId} amount=${amount}`);
     }
   }
 
@@ -196,7 +206,7 @@ export class CrashSocket {
       return false;
     }
     if (this.roundPhase !== 'betting') {
-      log(`[ws] Cannot place bet — round phase is "${this.roundPhase}"`);
+      log(`[ws] Cannot place bet — phase="${this.roundPhase}" gameId=${this.currentGameId}`);
       return false;
     }
 
